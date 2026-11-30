@@ -35,7 +35,7 @@ UBUNTU_RELEASE_VERSION_MAP = {
     "xenial": "16.04",
 }
 
-LTS_RELEASES = ["xenial", "bionic", "focal", "jammy", "noble"]
+LTS_RELEASES = ["bionic", "focal", "jammy", "noble", "resolute"]
 
 log = logging.getLogger(__name__)
 
