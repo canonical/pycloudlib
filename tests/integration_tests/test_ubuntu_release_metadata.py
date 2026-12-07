@@ -34,10 +34,11 @@ def _load_ubuntu_csv() -> list[dict[str, str]]:
     pytest.skip("Unable to load Ubuntu distro-info support matrix")
 
 
-def _active_releases() -> (
+@pytest.fixture(scope="module", name="active_releases")
+def active_releases_fixture() -> (
     tuple[dict[str, str], list[str], dict[str, str], list[str], list[str], list[str]]
 ):
-    """Return active releases as of today, oldest first.
+    """Return active releases as of today, oldest first, read from the CSV once per module.
 
     Returns:
         (active_version_map, active_lts_list, all_version_map,
@@ -85,9 +86,9 @@ def _active_releases() -> (
 
 
 @pytest.mark.main_check
-def test_ubuntu_release_version_map_up_to_date():
+def test_ubuntu_release_version_map_up_to_date(active_releases):
     """Verify UBUNTU_RELEASE_VERSION_MAP covers all active Ubuntu releases accurately."""
-    active_map, _, all_map, _, _, _ = _active_releases()
+    active_map, _, all_map, _, _, _ = active_releases
 
     missing = {k: v for k, v in active_map.items() if UBUNTU_RELEASE_VERSION_MAP.get(k) != v}
     assert (
@@ -101,22 +102,22 @@ def test_ubuntu_release_version_map_up_to_date():
 
 
 @pytest.mark.main_check
-def test_lts_releases_active_support():
+def test_lts_releases_active_support(active_releases):
     """Verify LTS_RELEASES matches the currently active Ubuntu LTS releases."""
-    _, active_lts, _, _, _, _ = _active_releases()
+    _, active_lts, _, _, _, _ = active_releases
     assert LTS_RELEASES == active_lts
 
 
 @pytest.mark.main_check
-def test_standard_support_releases():
+def test_standard_support_releases(active_releases):
     """Verify STANDARD_SUPPORT_RELEASES matches releases receiving standard updates."""
-    _, _, _, standard_support, _, _ = _active_releases()
+    _, _, _, standard_support, _, _ = active_releases
     assert STANDARD_SUPPORT_RELEASES == standard_support
 
 
 @pytest.mark.main_check
-def test_lts_releases_split_by_support():
+def test_lts_releases_split_by_support(active_releases):
     """Verify the LTS lists match LTS releases split by standard versus Pro (ESM) support."""
-    _, _, _, _, standard_support_lts, esm_lts = _active_releases()
+    _, _, _, _, standard_support_lts, esm_lts = active_releases
     assert STANDARD_SUPPORT_LTS_RELEASES == standard_support_lts
     assert ESM_LTS_RELEASES == esm_lts
