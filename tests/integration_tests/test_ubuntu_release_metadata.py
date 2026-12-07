@@ -96,6 +96,7 @@ def active_releases_fixture() -> ActiveReleases:
     )
 
 
+@pytest.mark.ci
 @pytest.mark.main_check
 def test_ubuntu_release_version_map_up_to_date(active_releases: ActiveReleases):
     """Verify UBUNTU_RELEASE_VERSION_MAP covers all active Ubuntu releases accurately."""
@@ -117,18 +118,21 @@ def test_ubuntu_release_version_map_up_to_date(active_releases: ActiveReleases):
     assert not mismatched, f"UBUNTU_RELEASE_VERSION_MAP has invalid versions: {mismatched}"
 
 
+@pytest.mark.ci
 @pytest.mark.main_check
 def test_lts_releases_active_support(active_releases: ActiveReleases):
     """Verify LTS_RELEASES matches the currently active Ubuntu LTS releases."""
     assert LTS_RELEASES == active_releases.active_lts
 
 
+@pytest.mark.ci
 @pytest.mark.main_check
 def test_standard_support_releases(active_releases: ActiveReleases):
     """Verify STANDARD_SUPPORT_RELEASES matches releases receiving standard updates."""
     assert STANDARD_SUPPORT_RELEASES == active_releases.standard_support
 
 
+@pytest.mark.ci
 @pytest.mark.main_check
 def test_lts_releases_split_by_support(active_releases: ActiveReleases):
     """Verify the LTS lists match LTS releases split by standard versus Pro (ESM) support."""
