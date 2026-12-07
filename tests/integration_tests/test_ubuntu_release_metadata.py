@@ -7,6 +7,7 @@ import datetime
 import io
 import urllib.request
 from pathlib import Path
+from typing import NamedTuple
 
 import pytest
 
@@ -22,6 +23,23 @@ DISTRO_INFO_CSV = Path("/usr/share/distro-info/ubuntu.csv")
 DISTRO_INFO_URL = "https://git.launchpad.net/ubuntu/+source/distro-info-data/plain/ubuntu.csv"
 
 
+class ActiveReleases(NamedTuple):
+    """Ubuntu releases as of today, oldest first."""
+
+    # Released and supported series mapped to "XX.YY"
+    active_versions: dict[str, str]
+    # Supported LTS series
+    active_lts: list[str]
+    # Every known series mapped to "XX.YY"
+    all_versions: dict[str, str]
+    # Released series whose standard support has not ended
+    standard_support: list[str]
+    # Standard-support series that are LTS
+    standard_support_lts: list[str]
+    # Supported LTS series whose standard support has ended (Pro/ESM only)
+    esm_lts: list[str]
+
+
 def _load_ubuntu_csv() -> list[dict[str, str]]:
     """Load Ubuntu release support matrix from upstream or local distro-info CSV."""
     try:
@@ -35,15 +53,8 @@ def _load_ubuntu_csv() -> list[dict[str, str]]:
 
 
 @pytest.fixture(scope="module", name="active_releases")
-def active_releases_fixture() -> (
-    tuple[dict[str, str], list[str], dict[str, str], list[str], list[str], list[str]]
-):
-    """Return active releases as of today, oldest first, read from the CSV once per module.
-
-    Returns:
-        (active_version_map, active_lts_list, all_version_map,
-         standard_support_list, standard_support_lts_list, esm_lts_list)
-    """
+def active_releases_fixture() -> ActiveReleases:
+    """Return active releases as of today, read from the CSV once per module."""
     today = datetime.date.today().isoformat()
     active_map: dict[str, str] = {}
     active_lts: list[str] = []
@@ -75,7 +86,7 @@ def active_releases_fixture() -> (
                 else:
                     esm_lts.append(series)
 
-    return (
+    return ActiveReleases(
         active_map,
         active_lts,
         all_map,
@@ -86,38 +97,40 @@ def active_releases_fixture() -> (
 
 
 @pytest.mark.main_check
-def test_ubuntu_release_version_map_up_to_date(active_releases):
+def test_ubuntu_release_version_map_up_to_date(active_releases: ActiveReleases):
     """Verify UBUNTU_RELEASE_VERSION_MAP covers all active Ubuntu releases accurately."""
-    active_map, _, all_map, _, _, _ = active_releases
-
-    missing = {k: v for k, v in active_map.items() if UBUNTU_RELEASE_VERSION_MAP.get(k) != v}
+    missing = {
+        k: v
+        for k, v in active_releases.active_versions.items()
+        if UBUNTU_RELEASE_VERSION_MAP.get(k) != v
+    }
     assert (
         not missing
     ), f"UBUNTU_RELEASE_VERSION_MAP missing or mismatched active releases: {missing}"
 
+    all_versions = active_releases.all_versions
     mismatched = {
-        k: (v, all_map.get(k)) for k, v in UBUNTU_RELEASE_VERSION_MAP.items() if all_map.get(k) != v
+        k: (v, all_versions.get(k))
+        for k, v in UBUNTU_RELEASE_VERSION_MAP.items()
+        if all_versions.get(k) != v
     }
     assert not mismatched, f"UBUNTU_RELEASE_VERSION_MAP has invalid versions: {mismatched}"
 
 
 @pytest.mark.main_check
-def test_lts_releases_active_support(active_releases):
+def test_lts_releases_active_support(active_releases: ActiveReleases):
     """Verify LTS_RELEASES matches the currently active Ubuntu LTS releases."""
-    _, active_lts, _, _, _, _ = active_releases
-    assert LTS_RELEASES == active_lts
+    assert LTS_RELEASES == active_releases.active_lts
 
 
 @pytest.mark.main_check
-def test_standard_support_releases(active_releases):
+def test_standard_support_releases(active_releases: ActiveReleases):
     """Verify STANDARD_SUPPORT_RELEASES matches releases receiving standard updates."""
-    _, _, _, standard_support, _, _ = active_releases
-    assert STANDARD_SUPPORT_RELEASES == standard_support
+    assert STANDARD_SUPPORT_RELEASES == active_releases.standard_support
 
 
 @pytest.mark.main_check
-def test_lts_releases_split_by_support(active_releases):
+def test_lts_releases_split_by_support(active_releases: ActiveReleases):
     """Verify the LTS lists match LTS releases split by standard versus Pro (ESM) support."""
-    _, _, _, _, standard_support_lts, esm_lts = active_releases
-    assert STANDARD_SUPPORT_LTS_RELEASES == standard_support_lts
-    assert ESM_LTS_RELEASES == esm_lts
+    assert STANDARD_SUPPORT_LTS_RELEASES == active_releases.standard_support_lts
+    assert ESM_LTS_RELEASES == active_releases.esm_lts
