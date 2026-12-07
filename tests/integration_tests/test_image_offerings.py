@@ -54,7 +54,6 @@ def _cloud_or_skip(cloud_cls: type[BaseCloud]) -> Generator[BaseCloud, None, Non
         yield cloud
 
 
-@pytest.mark.ci
 @pytest.mark.main_check
 def test_azure_image_offerings():
     """Verify Azure daily and release image URNs resolve to non-deprecated Marketplace offerings."""
@@ -108,7 +107,6 @@ def test_azure_image_offerings():
             ), f"Deprecated Azure URN {urn} ({release}, {image_type.name})"
 
 
-@pytest.mark.ci
 @pytest.mark.main_check
 def test_ec2_image_offerings():
     """Verify EC2 daily_image and released_image resolve for supported image types."""
@@ -125,7 +123,6 @@ def test_ec2_image_offerings():
                 assert cloud.released_image(release, image_type=image_type).startswith("ami-")
 
 
-@pytest.mark.ci
 @pytest.mark.main_check
 def test_gce_image_offerings():
     """Verify GCE daily_image and released_image resolve to non-deprecated images."""
@@ -152,7 +149,6 @@ def test_gce_image_offerings():
                     ), f"Deprecated GCE image for {release} ({image_type.name}): {image_path}"
 
 
-@pytest.mark.ci
 @pytest.mark.main_check
 @pytest.mark.parametrize("cloud_cls", [pycloudlib.LXDContainer, pycloudlib.LXDVirtualMachine])
 def test_lxd_image_offerings(cloud_cls: type[BaseCloud]):
@@ -166,7 +162,6 @@ def test_lxd_image_offerings(cloud_cls: type[BaseCloud]):
                 assert cloud.released_image(release, image_type=image_type)
 
 
-@pytest.mark.ci
 @pytest.mark.main_check
 @pytest.mark.parametrize("cloud_cls", [pycloudlib.IBM, pycloudlib.IBMClassic, pycloudlib.OCI])
 def test_generic_cloud_image_offerings(cloud_cls: type[BaseCloud]):
@@ -177,7 +172,6 @@ def test_generic_cloud_image_offerings(cloud_cls: type[BaseCloud]):
             assert cloud.released_image(release)
 
 
-@pytest.mark.ci
 @pytest.mark.main_check
 def test_qemu_image_offerings():
     """Verify QEMU cloud-image URLs exist for active Ubuntu releases."""
@@ -193,7 +187,6 @@ def test_qemu_image_offerings():
                 assert resp.ok, f"Unavailable QEMU image URL {url}: HTTP {resp.status_code}"
 
 
-@pytest.mark.ci
 @pytest.mark.main_check
 def test_vmware_image_offerings():
     """Verify VMWare template names resolve in vSphere."""
