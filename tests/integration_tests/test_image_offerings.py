@@ -5,15 +5,12 @@ from __future__ import annotations
 import shutil
 import subprocess
 from contextlib import contextmanager
+from collections.abc import Generator
 from typing import Iterator
 
 import pytest
 import requests
-from azure.core.exceptions import ClientAuthenticationError, HttpResponseError
-from botocore.exceptions import BotoCoreError
-from google.auth.exceptions import GoogleAuthError
-from ibm_cloud_sdk_core import ApiException
-from oci.exceptions import ConfigFileNotFound, InvalidConfig, ProfileNotFound
+from azure.core.exceptions import HttpResponseError
 
 import pycloudlib
 from pycloudlib.azure.cloud import (
@@ -25,40 +22,26 @@ from pycloudlib.azure.cloud import (
 )
 from pycloudlib.azure.util import parse_image_id
 from pycloudlib.cloud import BaseCloud, ImageType
-from pycloudlib.errors import CloudSetupError, MissingPrerequisiteError
-from pycloudlib.ibm_classic.errors import IBMClassicException
+from pycloudlib.config import parse_config
 from pycloudlib.util import UBUNTU_RELEASE_VERSION_MAP
 from pycloudlib.vmware.cloud import SERIES_TO_TEMPLATE
-
-_SETUP_ERRORS = (
-    ApiException,
-    BotoCoreError,
-    ClientAuthenticationError,
-    CloudSetupError,
-    ConfigFileNotFound,
-    FileNotFoundError,
-    GoogleAuthError,
-    IBMClassicException,
-    InvalidConfig,
-    KeyError,
-    MissingPrerequisiteError,
-    ProfileNotFound,
-    RuntimeError,
-    ValueError,
-)
 
 ACTIVE_RELEASES = ["bionic", "focal", "jammy", "noble", "resolute", "stonking"]
 STANDARD_LTS_RELEASES = ["jammy", "noble", "resolute"]
 
 
 @contextmanager
-def _cloud_or_skip(cloud_cls: type[BaseCloud]) -> Iterator[BaseCloud]:
-    """Instantiate cloud_cls or skip the test if credentials/prerequisites are absent."""
+def _cloud_or_skip(cloud_cls: type[BaseCloud]) -> Generator[BaseCloud, None, None]:
+    """Instantiate cloud_cls, or skip if pycloudlib.toml has no section for it."""
     try:
-        cloud = cloud_cls(tag="pycl-img-check", timestamp_suffix=True)
-    except _SETUP_ERRORS as exc:
+        config = parse_config()
+    except ValueError as exc:
         pytest.skip(f"Skipping {cloud_cls.__name__}: {exc}")
-    with cloud:
+    if cloud_cls._type not in config:
+        pytest.skip(
+            f"Skipping {cloud_cls.__name__}: " f"no [{cloud_cls._type}] section in pycloudlib.toml"
+        )
+    with cloud_cls(tag="pycl-img-check", timestamp_suffix=True) as cloud:
         yield cloud
 
 
