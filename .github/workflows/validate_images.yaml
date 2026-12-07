@@ -1,0 +1,48 @@
+name: Validate Image Offerings
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+jobs:
+  validate-images:
+    runs-on: ubuntu-24.04
+    if: github.repository == 'canonical/pycloudlib'
+    steps:
+      - name: Install dependencies
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy distro-info
+      - name: Git checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - name: Install uv
+        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9  # v9.0.0
+      - name: Setup LXD
+        uses: canonical/setup-lxd@8c6a87bfb56aa48f3fb9b830baa18562d8bfd4ee  # v1
+      - name: Assert required secrets are set
+        env:
+          GCE_CREDENTIALS_JSON: ${{ secrets.GCE_CREDENTIALS_JSON }}
+          PYCLOUDLIB_TOML: ${{ secrets.PYCLOUDLIB_TOML }}
+        run: |
+          for secret in GCE_CREDENTIALS_JSON PYCLOUDLIB_TOML; do
+            if [ -z "${!secret}" ]; then
+              echo "::error::Repository secret $secret is not set."
+              exit 1
+            fi
+          done
+      - name: Setup pycloudlib config and ssh key
+        env:
+          GCE_CREDENTIALS_JSON: ${{ secrets.GCE_CREDENTIALS_JSON }}
+          PYCLOUDLIB_TOML: ${{ secrets.PYCLOUDLIB_TOML }}
+        run: |
+          ssh-keygen -P "" -q -f ~/.ssh/id_rsa
+          mkdir -p ~/.config
+          echo "$GCE_CREDENTIALS_JSON" > ~/.config/gce_credentials
+          echo "$PYCLOUDLIB_TOML" > ~/.config/pycloudlib.toml
+      - name: Run release metadata and image offering validation
+        run: |
+          GOOGLE_APPLICATION_CREDENTIALS=~/.config/gce_credentials \
+            uvx --with tox-uv tox -e integration-tests -- --color=yes \
+            tests/integration_tests/test_ubuntu_release_metadata.py \
+            tests/integration_tests/test_image_offerings.py

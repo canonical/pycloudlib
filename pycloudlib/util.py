@@ -35,7 +35,16 @@ UBUNTU_RELEASE_VERSION_MAP = {
     "xenial": "16.04",
 }
 
-LTS_RELEASES = ["xenial", "bionic", "focal", "jammy", "noble"]
+LTS_RELEASES = ["bionic", "focal", "jammy", "noble", "resolute"]
+
+# Releases still receiving standard (non-ESM) updates, oldest first
+STANDARD_SUPPORT_RELEASES = ["jammy", "noble", "resolute", "stonking"]
+
+# LTS releases still receiving standard updates, oldest first
+STANDARD_SUPPORT_LTS_RELEASES = [r for r in LTS_RELEASES if r in STANDARD_SUPPORT_RELEASES]
+
+# LTS releases whose standard support has ended and that now get updates through Pro (ESM)
+ESM_LTS_RELEASES = [r for r in LTS_RELEASES if r not in STANDARD_SUPPORT_RELEASES]
 
 log = logging.getLogger(__name__)
 

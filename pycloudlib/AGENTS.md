@@ -19,7 +19,7 @@ The package root holds the abstract base classes (`cloud.py`, `instance.py`), co
 - `key.py` - `KeyPair` (SSH key paths, name, content).
 - `result.py` - `Result` (the exec return type, a `str` subclass); see `.kb/ssh-and-instances.md`.
 - `errors.py` - Root `PycloudlibException` hierarchy; each cloud may add its own `errors.py`.
-- `util.py` - Release maps (`UBUNTU_RELEASE_VERSION_MAP`, `LTS_RELEASES`), `subp`, shell/tag helpers.
+- `util.py` - Release lists (`UBUNTU_RELEASE_VERSION_MAP`, `LTS_RELEASES`, `STANDARD_SUPPORT_RELEASES`, `STANDARD_SUPPORT_LTS_RELEASES`, `ESM_LTS_RELEASES`), `subp`, shell/tag helpers.
 - `constants.py` - Shared constants (e.g. `LOCAL_UBUNTU_ARCH`).
 - `azure/`, `ec2/`, `gce/`, `ibm/`, `ibm_classic/`, `lxd/`, `oci/`, `openstack/`, `qemu/`, `vmware/` - Backend subpackages; each has its own `.kb/<cloud>.md` knowledge note.
 - `py.typed` - PEP 561 marker enabling type-checker consumption of the package.
