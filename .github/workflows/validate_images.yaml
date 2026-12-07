@@ -8,6 +8,7 @@ on:
 jobs:
   validate-images:
     runs-on: ubuntu-24.04
+    if: github.repository == 'canonical/pycloudlib'
     steps:
       - name: Install dependencies
         run: |
