@@ -10,7 +10,13 @@ from pathlib import Path
 
 import pytest
 
-from pycloudlib.util import LTS_RELEASES, UBUNTU_RELEASE_VERSION_MAP
+from pycloudlib.util import (
+    ESM_LTS_RELEASES,
+    LTS_RELEASES,
+    STANDARD_SUPPORT_LTS_RELEASES,
+    STANDARD_SUPPORT_RELEASES,
+    UBUNTU_RELEASE_VERSION_MAP,
+)
 
 DISTRO_INFO_CSV = Path("/usr/share/distro-info/ubuntu.csv")
 DISTRO_INFO_URL = "https://git.launchpad.net/ubuntu/+source/distro-info-data/plain/ubuntu.csv"
@@ -28,12 +34,22 @@ def _load_ubuntu_csv() -> list[dict[str, str]]:
     pytest.skip("Unable to load Ubuntu distro-info support matrix")
 
 
-def _active_releases() -> tuple[dict[str, str], list[str], dict[str, str]]:
-    """Return (active_version_map, active_lts_list, all_version_map) as of today."""
+def _active_releases() -> (
+    tuple[dict[str, str], list[str], dict[str, str], list[str], list[str], list[str]]
+):
+    """Return active releases as of today, oldest first.
+
+    Returns:
+        (active_version_map, active_lts_list, all_version_map,
+         standard_support_list, standard_support_lts_list, esm_lts_list)
+    """
     today = datetime.date.today().isoformat()
     active_map: dict[str, str] = {}
     active_lts: list[str] = []
     all_map: dict[str, str] = {}
+    standard_support: list[str] = []
+    standard_support_lts: list[str] = []
+    esm_lts: list[str] = []
 
     for row in _load_ubuntu_csv():
         series = row["series"]
@@ -45,20 +61,34 @@ def _active_releases() -> tuple[dict[str, str], list[str], dict[str, str]]:
         eol_esm = row.get("eol-esm") or ""
         is_released = bool(release_date and release_date <= today)
         is_active = bool((eol and eol > today) or (eol_esm and eol_esm > today))
+        in_standard_support = bool(is_released and row.get("eol", "") > today)
 
+        if in_standard_support:
+            standard_support.append(series)
         if is_released and is_active:
             active_map[series] = version
             if "LTS" in row["version"]:
                 active_lts.append(series)
+                if in_standard_support:
+                    standard_support_lts.append(series)
+                else:
+                    esm_lts.append(series)
 
-    return active_map, active_lts, all_map
+    return (
+        active_map,
+        active_lts,
+        all_map,
+        standard_support,
+        standard_support_lts,
+        esm_lts,
+    )
 
 
 @pytest.mark.ci
 @pytest.mark.main_check
 def test_ubuntu_release_version_map_up_to_date():
     """Verify UBUNTU_RELEASE_VERSION_MAP covers all active Ubuntu releases accurately."""
-    active_map, _, all_map = _active_releases()
+    active_map, _, all_map, _, _, _ = _active_releases()
 
     missing = {k: v for k, v in active_map.items() if UBUNTU_RELEASE_VERSION_MAP.get(k) != v}
     assert (
@@ -75,5 +105,22 @@ def test_ubuntu_release_version_map_up_to_date():
 @pytest.mark.main_check
 def test_lts_releases_active_support():
     """Verify LTS_RELEASES matches the currently active Ubuntu LTS releases."""
-    _, active_lts, _ = _active_releases()
+    _, active_lts, _, _, _, _ = _active_releases()
     assert LTS_RELEASES == active_lts
+
+
+@pytest.mark.ci
+@pytest.mark.main_check
+def test_standard_support_releases():
+    """Verify STANDARD_SUPPORT_RELEASES matches releases receiving standard updates."""
+    _, _, _, standard_support, _, _ = _active_releases()
+    assert STANDARD_SUPPORT_RELEASES == standard_support
+
+
+@pytest.mark.ci
+@pytest.mark.main_check
+def test_lts_releases_split_by_support():
+    """Verify the LTS lists match LTS releases split by standard versus Pro (ESM) support."""
+    _, _, _, _, standard_support_lts, esm_lts = _active_releases()
+    assert STANDARD_SUPPORT_LTS_RELEASES == standard_support_lts
+    assert ESM_LTS_RELEASES == esm_lts

@@ -23,11 +23,20 @@ from pycloudlib.azure.cloud import (
 from pycloudlib.azure.util import parse_image_id
 from pycloudlib.cloud import BaseCloud, ImageType
 from pycloudlib.config import parse_config
-from pycloudlib.util import UBUNTU_RELEASE_VERSION_MAP
+from pycloudlib.util import (
+    ESM_LTS_RELEASES,
+    LTS_RELEASES,
+    STANDARD_SUPPORT_LTS_RELEASES,
+    STANDARD_SUPPORT_RELEASES,
+    UBUNTU_RELEASE_VERSION_MAP,
+)
 from pycloudlib.vmware.cloud import SERIES_TO_TEMPLATE
 
-ACTIVE_RELEASES = ["bionic", "focal", "jammy", "noble", "resolute", "stonking"]
-STANDARD_LTS_RELEASES = ["jammy", "noble", "resolute"]
+# Every supported LTS release, plus every non-LTS release in standard support.
+ACTIVE_RELEASES = [
+    *LTS_RELEASES,
+    *(r for r in STANDARD_SUPPORT_RELEASES if r not in LTS_RELEASES),
+]
 
 
 @contextmanager
@@ -104,9 +113,9 @@ def test_azure_image_offerings():
 def test_ec2_image_offerings():
     """Verify EC2 daily_image and released_image resolve for supported image types."""
     matrix = {
-        ImageType.GENERIC: [*STANDARD_LTS_RELEASES, "stonking"],
-        ImageType.PRO: ["bionic", "focal", *STANDARD_LTS_RELEASES],
-        ImageType.PRO_FIPS: ["bionic", "focal"],
+        ImageType.GENERIC: STANDARD_SUPPORT_RELEASES,
+        ImageType.PRO: [*ESM_LTS_RELEASES, *STANDARD_SUPPORT_LTS_RELEASES],
+        ImageType.PRO_FIPS: ESM_LTS_RELEASES,
         ImageType.PRO_FIPS_UPDATES: ["focal", "jammy"],
     }
     with _cloud_or_skip(pycloudlib.EC2) as cloud:
@@ -121,7 +130,7 @@ def test_ec2_image_offerings():
 def test_gce_image_offerings():
     """Verify GCE daily_image and released_image resolve to non-deprecated images."""
     matrix = {
-        ImageType.GENERIC: [*STANDARD_LTS_RELEASES, "stonking"],
+        ImageType.GENERIC: STANDARD_SUPPORT_RELEASES,
         ImageType.PRO: ["focal", "jammy", "noble"],
         ImageType.PRO_FIPS: ["focal"],
         ImageType.PRO_FIPS_UPDATES: ["jammy"],
@@ -163,7 +172,7 @@ def test_lxd_image_offerings(cloud_cls: type[BaseCloud]):
 def test_generic_cloud_image_offerings(cloud_cls: type[BaseCloud]):
     """Verify IBM, IBMClassic, and OCI daily_image and released_image resolve."""
     with _cloud_or_skip(cloud_cls) as cloud:
-        for release in STANDARD_LTS_RELEASES:
+        for release in STANDARD_SUPPORT_LTS_RELEASES:
             assert cloud.daily_image(release)
             assert cloud.released_image(release)
 
