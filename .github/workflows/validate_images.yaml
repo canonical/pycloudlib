@@ -20,6 +20,17 @@ jobs:
         uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9  # v9.0.0
       - name: Setup LXD
         uses: canonical/setup-lxd@8c6a87bfb56aa48f3fb9b830baa18562d8bfd4ee  # v1
+      - name: Assert required secrets are set
+        env:
+          GCE_CREDENTIALS_JSON: ${{ secrets.GCE_CREDENTIALS_JSON }}
+          PYCLOUDLIB_TOML: ${{ secrets.PYCLOUDLIB_TOML }}
+        run: |
+          for secret in GCE_CREDENTIALS_JSON PYCLOUDLIB_TOML; do
+            if [ -z "${!secret}" ]; then
+              echo "::error::Repository secret $secret is not set."
+              exit 1
+            fi
+          done
       - name: Setup pycloudlib config and ssh key
         env:
           GCE_CREDENTIALS_JSON: ${{ secrets.GCE_CREDENTIALS_JSON }}
@@ -27,15 +38,8 @@ jobs:
         run: |
           ssh-keygen -P "" -q -f ~/.ssh/id_rsa
           mkdir -p ~/.config
-          if [ -n "$GCE_CREDENTIALS_JSON" ]; then
-            echo "$GCE_CREDENTIALS_JSON" > ~/.config/gce_credentials
-          fi
-          if [ -n "$PYCLOUDLIB_TOML" ]; then
-            echo "$PYCLOUDLIB_TOML" > ~/.config/pycloudlib.toml
-          fi
-          if ! grep -q '^\[lxd\]' ~/.config/pycloudlib.toml 2>/dev/null; then
-            echo "[lxd]" >> ~/.config/pycloudlib.toml
-          fi
+          echo "$GCE_CREDENTIALS_JSON" > ~/.config/gce_credentials
+          echo "$PYCLOUDLIB_TOML" > ~/.config/pycloudlib.toml
       - name: Run release metadata and image offering validation
         run: |
           GOOGLE_APPLICATION_CREDENTIALS=~/.config/gce_credentials \
